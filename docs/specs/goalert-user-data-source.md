@@ -17,6 +17,7 @@ Authority: [Milestone User Identity and Notification Rules](../milestones/user-i
 
 ## 3. Query resolution rules
 - If `id` is specified: performs direct O(1) query `Query.user(id: $id)`.
-- If `email` or `name` is specified: queries `Query.users(input: {search: $search})` and filters for exact case-insensitive match on the requested field.
+- If `email` is specified: queries `Query.users(input: {search: "email=" + $email})` using GoAlert's exact email filter, then checks the returned email case-insensitively. Name search does not match email addresses.
+- If `name` is specified: queries `Query.users(input: {search: $name})` and filters for exact case-insensitive name match.
 - If zero matches are found: returns a diagnostic error with clear explanation.
 - If multiple matches are found: returns a diagnostic error requiring `id` disambiguation.
