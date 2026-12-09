@@ -119,14 +119,9 @@ func (d *userDataSource) Read(ctx context.Context, req datasource.ReadRequest, r
 			searchTerm = config.Name.ValueString()
 		}
 
-		var searchArg string
+		searchArg := searchTerm
 		if isEmailSearch {
-			parts := strings.Split(searchTerm, "@")
-			if len(parts) > 0 && parts[0] != "" {
-				searchArg = parts[0]
-			}
-		} else {
-			searchArg = searchTerm
+			searchArg = "email=" + searchTerm
 		}
 
 		users, err := d.client.SearchUsers(ctx, searchArg)
@@ -144,17 +139,6 @@ func (d *userDataSource) Read(ctx context.Context, req datasource.ReadRequest, r
 			} else {
 				if strings.EqualFold(u.Name, searchTerm) {
 					matches = append(matches, u)
-				}
-			}
-		}
-
-		if isEmailSearch && len(matches) == 0 {
-			allUsers, err := d.client.SearchUsers(ctx, "")
-			if err == nil {
-				for _, u := range allUsers {
-					if strings.EqualFold(u.Email, searchTerm) {
-						matches = append(matches, u)
-					}
 				}
 			}
 		}

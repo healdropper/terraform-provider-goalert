@@ -1011,7 +1011,15 @@ output "ds_user_name" {
         assert nr_state["delay_minutes"] == 0
         print("PASS: goalert_user, goalert_user_contact_method, goalert_user_notification_rule created successfully.", flush=True)
 
-        # 2. Verify data sources
+        # 2. Verify email lookup when name search misses and the user is beyond page one.
+        for i in range(16):
+            f.graphql(operation="ProviderCreateUser", variables={"input": {
+                "name": f"Aardvark {i:02d}", "email": f"aardvark{i:02d}@example.com",
+                "role": "user", "username": f"aardvark{i:02d}", "password": "Password123!",
+            }})
+        first_page = f.graphql(operation="ProviderSearchUsers", variables={"search": ""})["users"]["nodes"]
+        assert all(user["id"] != user_id for user in first_page), "fixture user must be beyond the first page"
+        clean()
         output_res = tf("output", "-json")
         outputs = json.loads(output_res.stdout)
         assert outputs["ds_user_role"]["value"] == "user"
