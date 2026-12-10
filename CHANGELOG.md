@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.2.2](https://github.com/healdropper/terraform-provider-goalert/compare/v1.2.1...v1.2.2) (2026-12-10)
+
+
+### Bug Fixes
+
+* **client:** retry escalation step creation on deadlocks ([c680727](https://github.com/healdropper/terraform-provider-goalert/commit/c680727f496864030f9efe9afe325444df502118))
+* resolve GoAlert users by exact email filter ([32a24c4](https://github.com/healdropper/terraform-provider-goalert/commit/32a24c4419fab6b9b9204dc20f7cdece10d219b1))
+
 ## [1.2.1](https://github.com/healdropper/terraform-provider-goalert/compare/v1.2.0...v1.2.1) (2026-11-25)
 
 
