@@ -27,6 +27,7 @@ var Document string
 
 var ErrNotFound = errors.New("service does not exist")
 var ErrInUse = errors.New("resource is currently in use")
+var errDeadlock = errors.New("GoAlert transaction deadlocked")
 
 type Client struct {
 	endpoint string
@@ -225,6 +226,9 @@ func (c *Client) execute(ctx context.Context, operation string, variables any, t
 	if len(envelope.Errors) > 0 {
 		var fieldErrs []string
 		for _, e := range envelope.Errors {
+			if strings.Contains(e.Message, "SQLSTATE 40P01") {
+				return fmt.Errorf("%s: %w", operation, errDeadlock)
+			}
 			if e.Extensions.Code == "invalid_query" ||
 				strings.Contains(e.Message, "wrong query for API key") ||
 				(strings.Contains(e.Message, "operation") && strings.Contains(e.Message, "not found")) {
@@ -428,8 +432,19 @@ func (c *Client) CreateEscalationPolicyStep(ctx context.Context, input CreateEsc
 	var result struct {
 		Step *EscalationPolicyStep `json:"createEscalationPolicyStep"`
 	}
-	if err := c.execute(ctx, "ProviderCreateEscalationPolicyStep", map[string]any{"input": input}, &result); err != nil {
-		return nil, err
+	for attempt := 0; attempt < 3; attempt++ {
+		err := c.execute(ctx, "ProviderCreateEscalationPolicyStep", map[string]any{"input": input}, &result)
+		if !errors.Is(err, errDeadlock) || attempt == 2 {
+			if err != nil {
+				return nil, err
+			}
+			break
+		}
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-time.After(time.Duration(attempt+1) * 100 * time.Millisecond):
+		}
 	}
 	if result.Step == nil || result.Step.ID == "" {
 		return nil, errors.New("create escalation policy step: missing step result")
