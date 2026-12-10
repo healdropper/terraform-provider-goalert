@@ -202,6 +202,39 @@ func TestConfiguration(t *testing.T) {
 	}
 }
 
+func TestCreateEscalationPolicyStepDeadlockRetry(t *testing.T) {
+	for _, tt := range []struct {
+		name, first string
+		wantCalls   int
+		wantSuccess bool
+	}{
+		{"deadlock", `{"errors":[{"message":"createEscalationPolicyStep ERROR: deadlock detected (SQLSTATE 40P01)"}]}`, 2, true},
+		{"other error", `{"errors":[{"message":"permission denied"}]}`, 1, false},
+		{"HTTP error", `unavailable`, 1, false},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			calls := 0
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				calls++
+				if calls == 1 {
+					if tt.name == "HTTP error" {
+						w.WriteHeader(http.StatusServiceUnavailable)
+					}
+					fmt.Fprint(w, tt.first)
+					return
+				}
+				fmt.Fprint(w, `{"data":{"createEscalationPolicyStep":{"id":"step-id","stepNumber":0,"delayMinutes":5,"actions":[]}}}`)
+			}))
+			defer server.Close()
+			c, _ := New(server.URL, "token", false)
+			_, err := c.CreateEscalationPolicyStep(context.Background(), CreateEscalationPolicyStepInput{DelayMinutes: 5})
+			if (err == nil) != tt.wantSuccess || calls != tt.wantCalls {
+				t.Fatalf("calls=%d, err=%v; want calls=%d, success=%v", calls, err, tt.wantCalls, tt.wantSuccess)
+			}
+		})
+	}
+}
+
 func TestEscalationPolicyProtocol(t *testing.T) {
 	const epID = "33333333-3333-4333-8333-333333333333"
 	const stepID = "44444444-4444-4444-8444-444444444444"
